@@ -38,40 +38,8 @@ const SEVERITY_BAR: Record<string, string> = {
 };
 
 export default function EvidenceChain({ finding, evidence, trace, showTrace, onResolve }: Props) {
-  const [copied, setCopied] = useState<string | null>(null);
-  const [reviewing, setReviewing] = useState(false);
-  const [reason, setReason] = useState("");
   const sev = finding.severity;
   const color = SEVERITY_BAR[sev] ?? C.base;
-
-  function copy(label: string, text: string) {
-    try {
-      const { spawn } = require("child_process") as typeof import("child_process");
-      const cmd = process.platform === "win32" ? "clip" : "pbcopy";
-      const child = spawn(cmd);
-      child.stdin?.write(text);
-      child.stdin?.end();
-      setCopied(label);
-      setTimeout(() => setCopied(null), 1500);
-    } catch {
-      // ignore
-    }
-  }
-
-  useInput((input, key) => {
-    if (key.escape) setReviewing(false);
-    if (key.return && reviewing && onResolve) {
-      onResolve("resolve", reason || "manual review");
-      setReviewing(false);
-      setReason("");
-    }
-    if (input === "c" && onResolve && !reviewing) {
-      onResolve("resolve", "manual review (shortcut)");
-    }
-    if (input === "d" && onResolve && !reviewing) {
-      onResolve("dismiss", "manual dismiss (shortcut)");
-    }
-  });
 
   return (
     <Box flexDirection="column" paddingX={1}>
@@ -158,6 +126,54 @@ export default function EvidenceChain({ finding, evidence, trace, showTrace, onR
         </Box>
       )}
 
+      {process.stdin.isTTY && <KeyboardShortcuts finding={finding} onResolve={onResolve} />}
+    </Box>
+  );
+}
+
+/**
+ * Interactive-only chrome (keyboard shortcuts + copy hints). Mounted solely
+ * when stdin is a TTY: useInput forces raw mode and crashes otherwise, which
+ * broke `argus explain <id>` when run piped/non-interactively (scripts, CI).
+ */
+function KeyboardShortcuts({ finding, onResolve }: { finding: Finding; onResolve?: Props["onResolve"] }) {
+  const [copied, setCopied] = useState<string | null>(null);
+  const [reviewing, setReviewing] = useState(false);
+  const [reason, setReason] = useState("");
+
+  function copy(label: string, text: string) {
+    try {
+      const { spawn } = require("child_process") as typeof import("child_process");
+      const cmd = process.platform === "win32" ? "clip" : "pbcopy";
+      const child = spawn(cmd);
+      child.stdin?.write(text);
+      child.stdin?.end();
+      setCopied(label);
+      setTimeout(() => setCopied(null), 1500);
+    } catch {
+      // ignore
+    }
+  }
+
+  useInput((input, key) => {
+    if (key.escape) setReviewing(false);
+    if (key.return && reviewing && onResolve) {
+      onResolve("resolve", reason || "manual review");
+      setReviewing(false);
+      setReason("");
+    }
+    if (input === "c" && onResolve && !reviewing) {
+      onResolve("resolve", "manual review (shortcut)");
+    }
+    if (input === "d" && onResolve && !reviewing) {
+      onResolve("dismiss", "manual dismiss (shortcut)");
+    }
+    if (input === "y") copy("id", finding.id);
+    if (input === "Y") copy("summary", finding.summary);
+  });
+
+  return (
+    <>
       <Box marginTop={1} gap={2}>
         <Text color={C.muted}>actions:</Text>
         <Text color={C.green}>[c]</Text>
@@ -174,6 +190,6 @@ export default function EvidenceChain({ finding, evidence, trace, showTrace, onR
       {onResolve && !reviewing && (
         <Text color={C.muted}>press the bracket key above to act on this finding</Text>
       )}
-    </Box>
+    </>
   );
 }

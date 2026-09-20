@@ -259,7 +259,11 @@ async function main() {
         console.error("Error: specify a finding ID");
         process.exit(1);
       }
-      const action = flags.resolve ? "resolve" : flags.dismiss ? "dismiss" : flags.escalate ? "escalate" : null;
+      // `--resolve`/`--dismiss`/`--escalate` are string flags, so the bare form
+      // the README advertises (`argus feedback <id> --resolve --reason "..."`)
+      // arrives as "" — detect presence, not truthiness, so both the bare form
+      // and `--resolve "note"` work.
+      const action = flags.resolve !== undefined ? "resolve" : flags.dismiss !== undefined ? "dismiss" : flags.escalate !== undefined ? "escalate" : null;
       if (!action) {
         console.error("Error: specify --resolve, --dismiss, or --escalate");
         process.exit(1);

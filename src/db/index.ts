@@ -11,14 +11,39 @@ export function getDb(): Database {
   return db;
 }
 
+/**
+ * Open the database, retrying transient lock/checkpoint errors.
+ *
+ * Back-to-back argus processes on Windows (e.g. `audit` then `findings`) can
+ * race the previous process's WAL checkpoint and fail with "database is
+ * locked" or "disk I/O error" before busy_timeout helps. Retry the whole open
+ * sequence a few times (same idiom as withTransaction below).
+ */
+function openWithRetry(dbPath: string, attempt = 0): Database {
+  let d: Database | null = null;
+  try {
+    d = new Database(dbPath);
+    d.exec("PRAGMA journal_mode = WAL");
+    d.exec("PRAGMA foreign_keys = ON");
+    d.exec("PRAGMA busy_timeout = 5000");
+    d.exec(SCHEMA_SQL);
+    return d;
+  } catch (err: any) {
+    try { d?.close(); } catch { /* ignore */ }
+    const transient = /locked|busy|busy_timeout|disk I\/O/i.test(err?.message ?? "");
+    if (transient && attempt < 3) {
+      const wait = 200 * 2 ** attempt;
+      const start = Date.now();
+      while (Date.now() - start < wait) { /* brief backoff */ }
+      return openWithRetry(dbPath, attempt + 1);
+    }
+    throw err;
+  }
+}
+
 export function initDb(workspaceDir: string): Database {
   if (db) closeDb();
-  const dbPath = path.join(workspaceDir, ".audit", "spend-auditor.db");
-  db = new Database(dbPath);
-  db.exec("PRAGMA journal_mode = WAL");
-  db.exec("PRAGMA foreign_keys = ON");
-  db.exec("PRAGMA busy_timeout = 5000");
-  db.exec(SCHEMA_SQL);
+  db = openWithRetry(path.join(workspaceDir, ".audit", "spend-auditor.db"));
   // Migrations
   try { db.exec("ALTER TABLE findings ADD COLUMN recommendation TEXT"); } catch {}
   try { db.exec("ALTER TABLE calibration ADD COLUMN resolve_count INTEGER DEFAULT 0"); } catch {}
