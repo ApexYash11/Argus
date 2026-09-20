@@ -10,7 +10,7 @@ import { sampleRows } from "../../ingest/smart-sampler";
 import { detectSchema } from "../../ingest/schema-detector";
 import { extractPdf, extractInvoiceFields } from "../../ingest/pdf-extractor";
 import { insertFinancialRecord, insertUsageRecord } from "../../db/queries";
-import { getDb, withTransaction } from "../../db/index";
+import { getDb, withTransaction, runNamed } from "../../db/index";
 import { writeScratchpadEntry, writeScratchpadEntries, initScratchpad } from "../../engine/scratchpad";
 import { clearVendorCache } from "../../ingest/vendor-resolver";
 
@@ -145,7 +145,7 @@ async function* oldPipeline(filePath: string, type?: string): AsyncGenerator<Aud
       yield { type: "step", agent: "ingest", message: `Ingested invoice: ${vendorResolution.canonicalName} — ${record.amount}` };
     } else {
       const db = getDb();
-      db.run("INSERT INTO documents (id, filename, type, record_count, extracted_text) VALUES ($id, $filename, 'pdf', 0, $text)", {
+      runNamed("INSERT INTO documents (id, filename, type, record_count, extracted_text) VALUES ($id, $filename, 'pdf', 0, $text)", {
         $id: `DOC-${Date.now().toString(36).toUpperCase()}`,
         $filename: filename,
         $text: pdfResult.text.slice(0, 10000),

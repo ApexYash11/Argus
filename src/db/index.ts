@@ -65,3 +65,15 @@ export function withTransaction<T>(fn: () => T, retries = 3): T {
     }
   }
 }
+
+/**
+ * Run a statement with named ($param) bindings.
+ *
+ * Bun's SQLite runtime supports named-parameter objects on `Database.run`
+ * (documented in bun-types sqlite.d.ts), but the type signature only accepts
+ * positional bindings — so callers were forced into `as any` casts. This
+ * wrapper carries the single necessary cast in one audited place.
+ */
+export function runNamed(sql: string, params: Record<string, string | number | bigint | Uint8Array | null>): void {
+  (getDb().run as (sql: string, params: Record<string, string | number | bigint | Uint8Array | null>) => void)(sql, params);
+}

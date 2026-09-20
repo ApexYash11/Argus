@@ -22,7 +22,7 @@ export async function extractPdf(filePath: string): Promise<PdfExtractResult> {
     const text = (result.text ?? "").trim();
     if (text.length > 20) {
       const info = await parser.getInfo();
-      return { text, pages: info.numPages ?? 1, method: "text" };
+      return { text, pages: info.total ?? 1, method: "text" };
     }
   } catch {
     // text extraction failed
@@ -44,10 +44,11 @@ export async function extractInvoiceFields(
   const amountMatch = text.match(/(?:total|amount\s*due|grand\s*total)[:\s]*[₹$€]?\s*([\d,]+\.?\d*)/i);
   const dateMatch = text.match(/(?:date|invoice\s*date)[:\s]*(\d{1,2}[/-]\d{1,2}[/-]\d{2,4})/i);
 
+  const amountStr = amountMatch?.[1];
   return {
     vendorName: vendorMatch?.[1]?.trim(),
     invoiceNumber: invMatch?.[1]?.trim(),
-    amount: amountMatch ? parseFloat(amountMatch[1].replace(/,/g, "")) : undefined,
+    amount: amountStr !== undefined ? parseFloat(amountStr.replace(/,/g, "")) : undefined,
     date: dateMatch?.[1],
     lineItems: text.split("\n").map((l) => l.trim()).filter(Boolean).slice(0, 20),
   };

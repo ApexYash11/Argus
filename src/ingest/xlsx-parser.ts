@@ -4,7 +4,7 @@ import type { ParseResult, ParseError } from "./csv-parser";
 function excelSerialToDate(serial: number): string {
   const epoch = new Date(1899, 11, 30);
   const d = new Date(epoch.getTime() + serial * 86400000);
-  return d.toISOString().split("T")[0];
+  return d.toISOString().slice(0, 10);
 }
 
 export function parseXlsxFile(filePath: string): ParseResult<Record<string, unknown>> {

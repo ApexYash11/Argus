@@ -1,5 +1,5 @@
 import { extractPdf } from "./pdf-extractor";
-import { getDb } from "../db/index";
+import { getDb, runNamed } from "../db/index";
 import type { ContractTerms } from "../model/types";
 
 export async function extractContractTerms(
@@ -26,12 +26,12 @@ export async function extractContractTerms(
       : freqMatch?.[1]?.toLowerCase().startsWith("quarter") ? "quarterly"
       : freqMatch?.[1]?.toLowerCase().startsWith("year") || freqMatch?.[1]?.toLowerCase().startsWith("annual") ? "yearly"
       : "monthly",
-    escalationClause: escalationMatch ? parseFloat(escalationMatch[1]) : undefined,
+    escalationClause: escalationMatch?.[1] !== undefined ? parseFloat(escalationMatch[1]) : undefined,
     extractedFrom: filePath,
     extractedAt: new Date().toISOString(),
   };
 
-  db.run(
+  runNamed(
     `INSERT OR REPLACE INTO contract_terms (vendor_id, base_price, billing_frequency, escalation_clause, extracted_from, extracted_at)
      VALUES ($vendorId, $basePrice, $freq, $escalation, $from, $at)`,
     {
@@ -50,7 +50,9 @@ export async function extractContractTerms(
 function extractAmount(text: string, pattern: RegExp): number | null {
   const match = text.match(pattern);
   if (!match) return null;
-  return parseFloat(match[1].replace(/,/g, ""));
+  const captured = match[1];
+  if (captured === undefined) return null;
+  return parseFloat(captured.replace(/,/g, ""));
 }
 
 function rowToContractTerms(row: Record<string, unknown>): ContractTerms {

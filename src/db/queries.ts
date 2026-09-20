@@ -1,9 +1,9 @@
-import { getDb } from "./index";
+import { getDb, runNamed } from "./index";
 import type { Finding, Feedback, Calibration, FinancialRecord, Vendor, ContractTerms } from "../model/types";
 
 export function insertFinancialRecord(record: FinancialRecord): void {
   const db = getDb();
-  db.run(
+  runNamed(
     `INSERT OR REPLACE INTO financial_records (id, type, vendor_id, amount, currency, date, period_start, period_end, description, status, source_doc_id, raw, ingested_at)
      VALUES ($id, $type, $vendorId, $amount, $currency, $date, $periodStart, $periodEnd, $description, $status, $sourceDocId, $raw, $ingestedAt)`,
     {
@@ -66,7 +66,7 @@ export function getDateRange(): { min: string; max: string } | null {
 
 export function upsertVendor(vendor: Vendor): void {
   const db = getDb();
-  db.run(
+  runNamed(
     `INSERT INTO vendors (id, canonical_name, aliases, trust_score, first_seen, last_seen)
      VALUES ($id, $name, $aliases, $score, $firstSeen, $lastSeen)
      ON CONFLICT(id) DO UPDATE SET
@@ -120,7 +120,7 @@ export function getAllVendors(): Vendor[] {
 
 export function insertFinding(finding: Finding): void {
   const db = getDb();
-  db.run(
+  runNamed(
     `INSERT OR IGNORE INTO findings (id, fingerprint, agent_type, vendor_id, title, summary, evidence_chain, impact_amount, impact_currency, confidence, severity, status, scratchpad_run_id, investigation_events, dismissed_count, created_at)
      VALUES ($id, $fingerprint, $agentType, $vendorId, $title, $summary, $evidenceChain, $impactAmount, $impactCurrency, $confidence, $severity, $status, $scratchpadRunId, $investigationEvents, $dismissedCount, $createdAt)`,
     {
@@ -184,7 +184,7 @@ export function getFindingById(id: string): Finding | null {
 
 export function updateFindingStatus(id: string, status: string, reason?: string): void {
   const db = getDb();
-  db.run(
+  runNamed(
     `UPDATE findings SET status = $status, status_reason = $reason, resolved_at = CASE WHEN $status IN ('resolved','dismissed') THEN datetime('now') ELSE resolved_at END WHERE id = $id`,
     { $id: id, $status: status, $reason: reason ?? null }
   );
@@ -192,17 +192,17 @@ export function updateFindingStatus(id: string, status: string, reason?: string)
 
 export function updateFindingRecommendation(id: string, recommendation: string): void {
   const db = getDb();
-  db.run("UPDATE findings SET recommendation = $rec WHERE id = $id", { $id: id, $rec: recommendation });
+  runNamed("UPDATE findings SET recommendation = $rec WHERE id = $id", { $id: id, $rec: recommendation });
 }
 
 export function incrementDismissCount(id: string): void {
   const db = getDb();
-  db.run("UPDATE findings SET dismissed_count = dismissed_count + 1 WHERE id = $id", { $id: id });
+  runNamed("UPDATE findings SET dismissed_count = dismissed_count + 1 WHERE id = $id", { $id: id });
 }
 
 export function insertFeedback(feedback: Feedback): void {
   const db = getDb();
-  db.run(
+  runNamed(
     `INSERT INTO feedback (id, finding_id, action, reason, confidence_delta, created_at)
      VALUES ($id, $findingId, $action, $reason, $confidenceDelta, $createdAt)`,
     {
@@ -248,7 +248,7 @@ export function getCalibration(agentType: string, vendorId?: string): Calibratio
 
 export function upsertCalibration(cal: Calibration): void {
   const db = getDb();
-  db.run(
+  runNamed(
     `INSERT INTO calibration (workspace_id, agent_type, vendor_id, threshold_override, dismiss_count, resolve_count, last_updated)
      VALUES ($workspaceId, $agentType, $vendorId, $thresholdOverride, $dismissCount, $resolveCount, $lastUpdated)
      ON CONFLICT(workspace_id, agent_type, vendor_id) DO UPDATE SET
@@ -279,7 +279,7 @@ export interface UsageRecord {
 
 export function insertUsageRecord(record: UsageRecord): void {
   const db = getDb();
-  db.run(
+  runNamed(
     `INSERT OR REPLACE INTO usage_records (id, employee_email, tool, last_login, vendor_id, ingested_at)
      VALUES ($id, $email, $tool, $lastLogin, $vendorId, $ingestedAt)`,
     {
@@ -385,7 +385,7 @@ export function getSchemaCacheCount(): number {
 
 export function setCachedSchema(fingerprint: string, schema: string, dataType?: string, confidence?: number): void {
   const db = getDb();
-  db.run(
+  runNamed(
     `INSERT INTO schema_cache (header_fingerprint, detected_schema, data_type, confidence, used_count, last_used)
      VALUES ($fingerprint, $schema, $dataType, $confidence, 1, datetime('now'))
      ON CONFLICT(header_fingerprint) DO UPDATE SET
@@ -446,7 +446,7 @@ export function queryReadOnly(sql: string): Record<string, unknown>[] {
 
 export function updateVendorTrustScore(vendorId: string, delta: number): void {
   const db = getDb();
-  db.run(
+  runNamed(
     "UPDATE vendors SET trust_score = MAX(0.0, MIN(1.0, COALESCE(trust_score, 1.0) + $delta)) WHERE id = $id",
     { $id: vendorId, $delta: delta }
   );

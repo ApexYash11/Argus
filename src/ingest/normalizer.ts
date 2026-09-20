@@ -35,25 +35,25 @@ function safeAmount(raw: unknown): number {
 
 function safeDate(value: string): string {
   if (!value || String(value).trim() === "") {
-    return new Date().toISOString().split("T")[0];
+    return new Date().toISOString().slice(0, 10);
   }
   const trimmed = String(value).trim();
   const iso = new Date(trimmed);
-  if (!isNaN(iso.getTime())) return iso.toISOString().split("T")[0];
+  if (!isNaN(iso.getTime())) return iso.toISOString().slice(0, 10);
   const slashMatch = trimmed.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
   if (slashMatch) {
     const first = parseInt(slashMatch[1]!, 10);
     const second = parseInt(slashMatch[2]!, 10);
     if (first > 12 && second <= 31) {
       const d = new Date(`${slashMatch[3]}-${slashMatch[2]}-${slashMatch[1]}`);
-      if (!isNaN(d.getTime())) return d.toISOString().split("T")[0];
+      if (!isNaN(d.getTime())) return d.toISOString().slice(0, 10);
     }
     if (second > 12 && first <= 12) {
       const d = new Date(`${slashMatch[3]}-${slashMatch[1]}-${slashMatch[2]}`);
-      if (!isNaN(d.getTime())) return d.toISOString().split("T")[0];
+      if (!isNaN(d.getTime())) return d.toISOString().slice(0, 10);
     }
   }
-  return new Date().toISOString().split("T")[0];
+  return new Date().toISOString().slice(0, 10);
 }
 
 function inferPeriod(sub: Record<string, unknown>): { start?: string; end?: string } {
