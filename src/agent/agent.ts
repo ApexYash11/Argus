@@ -1,8 +1,16 @@
 import type { LLMProvider } from "../model/llm";
 import { pickProvider } from "../model/llm";
 import { ToolRegistry, type ToolContext } from "../tools/registry";
+import { recordLlmCall } from "../model/telemetry";
 
 export const MAX_AGENT_ITERATIONS = 5;
+
+/** One telemetry record per provider invocation, so a turn's LLM cost is exact. */
+function recordProviderCalls(providerName: string, calls: number, totalMs: number): void {
+  const attempts = Math.max(calls, 1);
+  const each = Math.round(totalMs / attempts);
+  for (let n = 0; n < attempts; n++) recordLlmCall({ provider: providerName, latencyMs: each });
+}
 
 export type AgentEvent =
   | { type: "thinking"; message: string }
@@ -87,6 +95,8 @@ export async function* runAgent(
     ] as Parameters<LLMProvider["complete"]>[0];
 
     let reply: string;
+    const callStarted = performance.now();
+    let providerCalls = 0;
     try {
       if (provider.stream) {
         const parts: string[] = [];
@@ -94,17 +104,22 @@ export async function* runAgent(
           parts.push(token);
           yield { type: "token", text: token };
         }
+        providerCalls = 1;
         reply = parts.join("");
         if (!reply) {
           reply = await provider.complete(fullMessages);
+          providerCalls = 2;
         }
       } else {
         reply = await provider.complete(fullMessages);
+        providerCalls = 1;
       }
     } catch (err: any) {
+      recordLlmCall({ provider: provider.name, latencyMs: Math.round(performance.now() - callStarted) });
       yield { type: "final", text: `LLM error: ${err?.message ?? err}` };
       break;
     }
+    recordProviderCalls(provider.name, providerCalls, Math.round(performance.now() - callStarted));
 
     const parsed = parseReply(reply);
     if (parsed.final !== undefined) {
