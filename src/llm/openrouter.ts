@@ -53,7 +53,10 @@ export async function openrouterComplete(
       throw new Error(`OpenRouter API error (${res.status}): ${text}`);
     }
 
-    const data = await res.json();
+    // Validate provider shape instead of trusting `unknown`
+    const data = (await res.json()) as {
+      choices?: Array<{ message?: { content?: string } }>;
+    };
     const content = data.choices?.[0]?.message?.content;
     if (typeof content !== "string") {
       throw new Error("OpenRouter response missing content");

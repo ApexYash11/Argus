@@ -53,7 +53,7 @@ function extractField(text: string, field: string): string | null {
   ];
   for (const pattern of patterns) {
     const match = text.match(pattern);
-    if (match) return match[1].trim();
+    if (match) return match[1]?.trim() ?? null;
   }
   return null;
 }

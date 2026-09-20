@@ -48,7 +48,10 @@ export async function groqComplete(
       throw new Error(`Groq API error (${res.status}): ${text}`);
     }
 
-    const data = await res.json();
+    // Validate provider shape instead of trusting `unknown`
+    const data = (await res.json()) as {
+      choices?: Array<{ message?: { content?: string } }>;
+    };
     const content = data.choices?.[0]?.message?.content;
     if (typeof content !== "string") {
       throw new Error("Groq response missing content");
