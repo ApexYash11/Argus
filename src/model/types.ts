@@ -80,8 +80,11 @@ export interface Calibration {
 
 export interface ContractTerms {
   vendorId: string;
-  basePrice: number;
+  basePrice: number | null;
+  currency?: string;
+  reviewReason?: string;
   billingFrequency: "monthly" | "quarterly" | "yearly";
+  /** Percentage points as printed in the contract (5 means five percent). */
   escalationClause?: number;
   volumeDiscounts?: string;
   paymentTerms?: string;

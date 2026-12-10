@@ -319,26 +319,21 @@ export function getUsageByTool(tool: string): UsageRecord[] {
 
 export function getAllContractTerms(): ContractTerms[] {
   const db = getDb();
-  return (db.query("SELECT * FROM contract_terms ORDER BY vendor_id").all() as Record<string, unknown>[]).map((row) => ({
-    vendorId: row.vendor_id as string,
-    basePrice: row.base_price as number,
-    billingFrequency: row.billing_frequency as ContractTerms["billingFrequency"],
-    escalationClause: row.escalation_clause != null ? (row.escalation_clause as number) : undefined,
-    volumeDiscounts: (row.volume_discounts as string) ?? undefined,
-    paymentTerms: (row.payment_terms as string) ?? undefined,
-    scopeOfServices: (row.scope_of_services as string) ?? undefined,
-    extractedFrom: row.extracted_from as string,
-    extractedAt: row.extracted_at as string,
-  }));
+  return (db.query("SELECT * FROM contract_terms ORDER BY vendor_id").all() as Record<string, unknown>[]).map(contractFromRow);
 }
 
 export function getContractTermsByVendor(vendorId: string): ContractTerms | null {
   const db = getDb();
   const row = db.query("SELECT * FROM contract_terms WHERE vendor_id = $vendorId").get({ $vendorId: vendorId }) as Record<string, unknown> | null;
-  if (!row) return null;
+  return row ? contractFromRow(row) : null;
+}
+
+function contractFromRow(row: Record<string, unknown>): ContractTerms {
   return {
     vendorId: row.vendor_id as string,
-    basePrice: row.base_price as number,
+    basePrice: row.base_price as number | null,
+    currency: (row.currency as string) ?? undefined,
+    reviewReason: (row.review_reason as string) ?? undefined,
     billingFrequency: row.billing_frequency as ContractTerms["billingFrequency"],
     escalationClause: row.escalation_clause != null ? (row.escalation_clause as number) : undefined,
     volumeDiscounts: (row.volume_discounts as string) ?? undefined,

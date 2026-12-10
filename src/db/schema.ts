@@ -1,3 +1,18 @@
+export const CONTRACT_TERMS_SQL = `
+CREATE TABLE IF NOT EXISTS contract_terms (
+  vendor_id TEXT PRIMARY KEY,
+  base_price REAL,
+  billing_frequency TEXT NOT NULL,
+  escalation_clause REAL,
+  volume_discounts TEXT,
+  payment_terms TEXT,
+  scope_of_services TEXT,
+  extracted_from TEXT,
+  extracted_at TEXT DEFAULT (datetime('now')),
+  currency TEXT,
+  review_reason TEXT
+);`;
+
 export const SCHEMA_SQL = `
 CREATE TABLE IF NOT EXISTS financial_records (
   id TEXT PRIMARY KEY,
@@ -100,17 +115,7 @@ CREATE TABLE IF NOT EXISTS scratchpad_runs (
   created_at TEXT DEFAULT (datetime('now'))
 );
 
-CREATE TABLE IF NOT EXISTS contract_terms (
-  vendor_id TEXT PRIMARY KEY,
-  base_price REAL NOT NULL,
-  billing_frequency TEXT NOT NULL,
-  escalation_clause REAL,
-  volume_discounts TEXT,
-  payment_terms TEXT,
-  scope_of_services TEXT,
-  extracted_from TEXT,
-  extracted_at TEXT DEFAULT (datetime('now'))
-);
+${CONTRACT_TERMS_SQL}
 
 CREATE TABLE IF NOT EXISTS usage_records (
   id TEXT PRIMARY KEY,
