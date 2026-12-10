@@ -44,12 +44,17 @@ async function generateRecommendation(finding: Finding, emit: (event: any) => vo
   }
 }
 
-export async function generateFinding(ctx: AgentContext): Promise<Finding | null> {
-  const { agentType, trigger, comparisons, evidence, confidence } = ctx.state;
+export async function generateFinding(ctx: AgentContext, details?: {
+  vendorId: string; amount: number; currency: string; period: string; confidence: number;
+  comparisons: typeof ctx.state.comparisons; evidence: typeof ctx.state.evidence;
+}): Promise<Finding | null> {
+  const { agentType, trigger } = ctx.state;
+  const confidence = details?.confidence ?? ctx.state.confidence;
+  const { comparisons, evidence } = details ?? ctx.state;
 
-  const vendorId = trigger.vendorId ?? "unknown";
-  const amount = trigger.amount ?? 0;
-  const periodStart = getYearMonth(trigger.timestamp);
+  const vendorId = details?.vendorId ?? trigger.vendorId ?? "unknown";
+  const amount = details?.amount ?? trigger.amount ?? 0;
+  const periodStart = details?.period ?? getYearMonth(trigger.timestamp);
 
   const fingerprint = generateFingerprint(agentType, vendorId, amount, periodStart);
   const existing = findExistingFingerprint(fingerprint);
@@ -64,7 +69,7 @@ export async function generateFinding(ctx: AgentContext): Promise<Finding | null
 
   const findingId = generateFindingId();
   const severity = assignSeverity(confidence, amount);
-  const impactCurrency = getDominantCurrency();
+  const impactCurrency = details?.currency ?? getDominantCurrency();
 
   const evidenceSummary = evidence.map((e) => `${e.key}: ${e.value}`).join("; ");
   const comparisonSummary = comparisons.map((c) => `${c.label}: expected ${c.expected}, got ${c.actual}${c.delta ? ` (${c.delta})` : ""}`).join("; ");

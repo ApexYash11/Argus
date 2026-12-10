@@ -18,6 +18,8 @@ export interface AgentContext {
 }
 
 export interface AgentDefinition {
+  singlePass?: boolean;
+  generate?(ctx: AgentContext): Promise<void>;
   classify(ctx: AgentContext): Promise<void>;
   retrieve(ctx: AgentContext): Promise<void>;
   compare(ctx: AgentContext): Promise<Comparison[]>;
@@ -100,13 +102,16 @@ export async function runInvestigation(
     recordEvent({ type: "confidence", score, reason });
 
     if (score >= floor) {
-      try { await generateFinding(ctx); } catch (err: any) {
+      try {
+        if (agentDef.generate) await agentDef.generate(ctx);
+        else await generateFinding(ctx);
+      } catch (err: any) {
         recordEvent({ type: "step", agent: agentType, message: `Generate finding error: ${err.message}` });
       }
       break;
     }
 
-    if (state.iterations >= maxIters) break;
+    if (agentDef.singlePass || state.iterations >= maxIters) break;
     state.iterations++;
     recordEvent({ type: "step", agent: agentType, message: `Confidence ${(score * 100).toFixed(0)}% < ${(floor * 100).toFixed(0)}% floor, re-investigating (pass ${state.iterations})` });
   }

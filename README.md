@@ -88,6 +88,25 @@ argus chat
 | `--period` | digest | Period label, e.g. `Q1-2026` |
 | `--share` | audit | Write shareable HTML report after the run |
 
+## Checking fixed-fee vendor contracts
+
+Use a workspace for one closed period and keep the contract PDFs outside the invoice input folder. Start with invoice PDFs containing vendor, date and total. The first audit registers the vendors.
+
+```sh
+argus audit ./invoices --type vendor-overbilling
+argus contract ./agreements/acme.pdf --vendor "Acme" --dir ./invoices
+argus contract --review --dir ./invoices
+argus audit ./invoices --type vendor-overbilling
+```
+
+Argus stores one current fee schedule per vendor. Importing a replacement updates the terms for subsequent checks. Use the version applicable to the entire invoice period. For an unresolved fee, confirm the amount against the signed agreement and reimport a readable text PDF. Previously generated findings remain in the audit history and can be dismissed after review.
+
+For a monthly fee of ₹10,000 and a 5% escalation, the period ceiling is ₹10,500. Two invoices of ₹5,500 and ₹5,100 in that month yield one ₹100 exception with the contract source and both invoice records. A missing or unreadable fee goes into the review queue. Existing databases with ambiguous zero fees also require review. An explicitly stated zero in a newly imported agreement is supported.
+
+The comparison applies one permitted increase to a fixed fee per calendar month, quarter or year, using two-decimal monetary units. Check that invoice amounts and contract fees use the same tax basis. Effective-dated amendments, compound escalations, tiered rates and OCR of image-only contracts require human interpretation.
+
+Run `bun test src/__tests__/contract-billing.test.ts` for the PDF, CLI, migration and boundary regressions. Run `bun scripts/benchmark-contracts.ts` for a labeled synthetic accuracy and throughput check. It times the in-memory comparison after warm-up and reports incorrect monetary amounts, false claims, missed claims, review routing and duplicate claims. For field validation, hold out anonymized contracts by vendor, have two reviewers label the allowed amount and applicable period independently, and assess extraction and comparison separately. Include amendments, unreadable scans and clean months in that set.
+
 ## Architecture
 
 ```

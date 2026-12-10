@@ -72,12 +72,11 @@ export async function runSupervisor(
         let hadFinding = false;
         for (const event of eventsBuffer) {
           yield event;
-          if (event.type === "finding") hadFinding = true;
+          if (event.type === "finding") { hadFinding = true; findingsCount++; }
         }
 
-        if (hadFinding) {
-          findingsCount++;
-        } else if (state.finding === undefined && state.confidence >= (state.effectiveFloor ?? 0.7)) {
+        if (hadFinding) continue;
+        if (state.finding === undefined && state.confidence >= (state.effectiveFloor ?? 0.7)) {
           yield { type: "step", agent: agentType, message: `Finding suppressed — duplicate fingerprint already exists for this period` };
         } else if (state.iterations >= (config?.maxIterations ?? 5)) {
           yield { type: "step", agent: agentType, message: `No finding — max iterations (${state.iterations}) reached at confidence ${(state.confidence * 100).toFixed(0)}%` };

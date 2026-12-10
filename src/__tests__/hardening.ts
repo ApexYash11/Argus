@@ -68,7 +68,8 @@ async function main() {
   fs.writeFileSync(a, "date,vendor_name,amount,reference,cleared\n2025-01-05,Alpha,100,A1,yes\n2025-01-06,Alpha,200,A2,yes\n");
   fs.writeFileSync(b, "date,vendor_name,amount,reference,cleared\n2025-02-05,Beta,300,B1,yes\n2025-02-06,Beta,400,B2,yes\n");
   const run = (file: string) => new Promise<{ code: number; out: string }>((resolve) => {
-    const child = spawn("bun", ["run", "src/cli/index.tsx", "--dir", dir2, "audit", file], { cwd: "D:\\Argus" });
+    const cli = path.resolve(import.meta.dir, "../cli/index.tsx");
+    const child = spawn(process.execPath, [cli, "--dir", dir2, "audit", file], { cwd: dir2 });
     let out = "";
     child.stdout?.on("data", (d) => { out += d.toString(); });
     child.stderr?.on("data", (d) => { out += d.toString(); });

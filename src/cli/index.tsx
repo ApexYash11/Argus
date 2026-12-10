@@ -48,6 +48,8 @@ const cli = meow(
   Commands
     init                  Start here — set up a workspace
     audit <folder>        Check your spending (does everything)
+    contract <pdf>        Import current fixed-fee terms with --vendor <invoice vendor>
+    contract --review     List contract terms that need review
     findings              See what was found
     chat                  Ask in plain English
 
@@ -66,6 +68,8 @@ const cli = meow(
     flags: {
       dir: { type: "string", shortFlag: "d" },
       company: { type: "string" },
+      vendor: { type: "string" },
+      review: { type: "boolean" },
       type: { type: "string" },
       schema: { type: "string", shortFlag: "s" },
       force: { type: "boolean", default: false },
@@ -153,6 +157,34 @@ async function main() {
       console.log(`  argus findings   — see what was found`);
       console.log(`  argus chat       — ask in plain English`);
       console.log(`  argus audit --share — shareable HTML`);
+      break;
+    }
+
+    case "contract": {
+      if (!ensureDb(wsDir ?? cwd)) throw new Error("Audit the invoice folder first, then use its workspace with --dir.");
+      const { getAllContractTerms, getAllVendors } = await import("../db/queries");
+      const vendors = getAllVendors();
+      if (flags.review) {
+        const pending = getAllContractTerms().filter(t => t.basePrice === null || t.reviewReason);
+        for (const t of pending) {
+          const name = vendors.find(v => v.id === t.vendorId)?.canonicalName ?? t.vendorId;
+          console.log(`${name} | ${t.reviewReason ?? "Unreadable base fee"} | ${t.extractedFrom}`);
+        }
+        console.log(`${pending.length} contract(s) require review.`);
+        break;
+      }
+      const file = inputArgs[0];
+      if (!file || path.extname(file).toLowerCase() !== ".pdf" || !flags.vendor?.trim()) {
+        throw new Error("Usage: argus contract <contract.pdf> --vendor <invoice vendor name or ID>");
+      }
+      const name = flags.vendor.trim().toLowerCase();
+      const matches = vendors.filter(v => [v.id, v.canonicalName, ...v.aliases].some(alias => alias.toLowerCase() === name));
+      if (matches.length !== 1) throw new Error("Use an exact, unique vendor name or ID from the audited invoices.");
+      const vendor = matches[0]!;
+      const { extractContractTerms } = await import("../ingest/contract-parser");
+      const terms = await extractContractTerms(vendor.id, path.resolve(file));
+      console.log(terms.reviewReason ? `Contract review required for ${vendor.canonicalName}: ${terms.reviewReason}`
+        : `${vendor.canonicalName}: ${terms.currency ?? ""} ${terms.basePrice} ${terms.billingFrequency}, escalation ${terms.escalationClause ?? 0}%`);
       break;
     }
 

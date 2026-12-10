@@ -1,5 +1,5 @@
 import { Database } from "bun:sqlite";
-import { SCHEMA_SQL } from "./schema";
+import { SCHEMA_SQL, CONTRACT_TERMS_SQL } from "./schema";
 import path from "path";
 
 let db: Database | null = null;
@@ -45,6 +45,24 @@ export function initDb(workspaceDir: string): Database {
   if (db) closeDb();
   db = openWithRetry(path.join(workspaceDir, ".audit", "spend-auditor.db"));
   // Migrations
+  const connection = db;
+  const legacyContracts = () => connection.query(
+    "SELECT 1 FROM pragma_table_info('contract_terms') WHERE name = 'base_price' AND \"notnull\" = 1"
+  ).get();
+  if (legacyContracts()) withTransaction(() => {
+    if (!legacyContracts()) return;
+    connection.exec("ALTER TABLE contract_terms RENAME TO contract_terms_legacy");
+    connection.exec(CONTRACT_TERMS_SQL);
+    connection.exec(`
+      INSERT INTO contract_terms (vendor_id, base_price, billing_frequency, escalation_clause,
+        volume_discounts, payment_terms, scope_of_services, extracted_from, extracted_at, review_reason)
+      SELECT vendor_id, NULLIF(base_price, 0), billing_frequency, escalation_clause,
+        volume_discounts, payment_terms, scope_of_services, extracted_from, extracted_at,
+        CASE WHEN base_price = 0 THEN 'Legacy zero fee requires confirmation' END
+      FROM contract_terms_legacy;
+      DROP TABLE contract_terms_legacy;
+    `);
+  });
   try { db.exec("ALTER TABLE findings ADD COLUMN recommendation TEXT"); } catch {}
   try { db.exec("ALTER TABLE calibration ADD COLUMN resolve_count INTEGER DEFAULT 0"); } catch {}
   return db;
